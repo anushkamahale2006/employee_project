@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<style>
+.editable-cell {
+    cursor: text;
+    min-width: 120px;
+    transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.editable-cell:hover,
+.editable-cell:focus {
+    background: #fff;
+    box-shadow: inset 0 -2px 0 #198754;
+    outline: none;
+}
+
+.editable-cell.is-changing {
+    background: #fff3cd;
+}
+</style>
+
+<a href="{% url 'employee_create' %}"
+class="btn btn-success mb-3">
+Add Employee
+</a>
+
+<table class="table table-bordered">
+
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Email</th>
+<th>Department</th>
+<th>Salary</th>
+<th>Actions</th>
+</tr>
+
+{% for emp in employees %}
+
+<tr data-api-url="{% url 'employee-detail' emp.id %}">
+<td>{{emp.id}}</td>
+<td class="editable-cell" contenteditable="true" role="textbox" aria-label="Employee name" spellcheck="true" data-field="name">{{emp.name}}</td>
+<td class="editable-cell" contenteditable="true" role="textbox" aria-label="Employee email" spellcheck="false" data-field="email">{{emp.email}}</td>
+<td class="editable-cell" contenteditable="true" role="textbox" aria-label="Employee department" spellcheck="true" data-field="department">{{emp.department}}</td>
+<td class="editable-cell" contenteditable="true" role="textbox" aria-label="Employee salary" spellcheck="false" data-field="salary">{{emp.salary}}</td>
+
+<td>
+
+<button type="button" class="btn btn-success save-employee" data-id="{{emp.id}}">
+Save
+</button>
+
+<a href="{% url 'employee_update' emp.id %}"
+class="btn btn-primary">
+Edit
+</a>
+
+<a href="{% url 'employee_delete' emp.id %}"
+class="btn btn-danger">
+Delete
+</a>
+
+</td>
+
+</tr>
+
+{% endfor %}
+
+</table>
+
+<script>
+function getCookie(name) {
+    const cookies = document.cookie ? document.cookie.split(';') : [];
+    for (const cookie of cookies) {
+        const [key, value] = cookie.trim().split('=');
+        if (key === name) {
+            return decodeURIComponent(value);
+        }
+    }
+    return '';
+}
+
+document.querySelectorAll('.save-employee').forEach(function(button) {
+    button.addEventListener('click', async function() {
+        const row = button.closest('tr');
+        const data = {};
+
+        row.querySelectorAll('[contenteditable][data-field]').forEach(function(cell) {
+            data[cell.dataset.field] = cell.innerText.trim();
+        });
+
+        button.disabled = true;
+        button.textContent = 'Saving...';
+
+        try {
+            const response = await fetch(row.dataset.apiUrl, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) {
+                const result = await response.json();
+                throw new Error(JSON.stringify(result));
+            }
+
+            button.textContent = 'Saved';
+            row.querySelectorAll('.editable-cell').forEach(function(cell) {
+                cell.classList.remove('is-changing');
+            });
+            setTimeout(function() {
+                button.textContent = 'Save';
+                button.disabled = false;
+            }, 1200);
+        } catch (error) {
+            alert('Could not save: ' + error.message);
+            button.textContent = 'Save';
+            button.disabled = false;
+        }
+    });
+});
+
+document.querySelectorAll('.editable-cell').forEach(function(cell) {
+    cell.addEventListener('input', function() {
+        cell.classList.add('is-changing');
+    });
+
+    cell.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            cell.blur();
+            cell.closest('tr').querySelector('.save-employee').click();
+        }
+    });
+});
+</script>
+{% endblock %}
